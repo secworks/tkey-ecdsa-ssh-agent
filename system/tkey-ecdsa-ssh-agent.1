@@ -5,27 +5,27 @@
 .nh
 .ad l
 .\" Begin generated content:
-.TH "tkey-ssh-agent" "1" "2026-04-16"
+.TH "tkey-ecdsa-ssh-agent" "1" "2026-04-16"
 .PP
 .SH NAME
 .PP
-tkey-ssh-agent – An SSH agent backed by Tillitis TKey
+tkey-ecdsa-ssh-agent – An SSH agent backed by Tillitis TKey
 .PP
 .SH SYNOPSIS
 .PP
-\fBtkey-ssh-agent\fR -h | --help
+\fBtkey-ecdsa-ssh-agent\fR -h | --help
 .PP
-\fBtkey-ssh-agent\fR --version
+\fBtkey-ecdsa-ssh-agent\fR --version
 .PP
-\fBtkey-ssh-agent\fR -p | --show-pubkey
+\fBtkey-ecdsa-ssh-agent\fR -p | --show-pubkey
 .PP
-\fBtkey-ssh-agent\fR -L | --list-ports
+\fBtkey-ecdsa-ssh-agent\fR -L | --list-ports
 .PP
-\fBtkey-ssh-agent\fR [-a | --agent-path path] [--force-full-uss] [-p | --show-pubkey] [--pinentry command] [--port path] [--speed bit_speed] [--uss] [--uss-file path]
+\fBtkey-ecdsa-ssh-agent\fR [-a | --agent-path path] [--force-full-uss] [-p | --show-pubkey] [--pinentry command] [--port path] [--speed bit_speed] [--uss] [--uss-file path]
 .PP
 .SH DESCRIPTION
 .PP
-\fBtkey-ssh-agent\fR is an alternative SSH agent backed by an Ed25519
+\fBtkey-ecdsa-ssh-agent\fR is an alternative SSH agent backed by an Ed25519
 signer device-app which it uploads to the Tillitis TKey, a small
 computer in the form of a USB stick.\&
 .PP
@@ -127,7 +127,7 @@ Output version information.\&
 .RE
 .SS User Supplied Secret
 .PP
-You are encouraged to run \fBtkey-ssh-agent\fR with \fB--uss\fR, meaning that
+You are encouraged to run \fBtkey-ecdsa-ssh-agent\fR with \fB--uss\fR, meaning that
 when the signer app is loaded onto the TKey, a User Supplied Secret
 (USS) is loaded as well.\& In short, changing the USS results in a
 different SSH ed25519 key, a new identity.\& The USS is input
@@ -138,33 +138,33 @@ combination will have a single identity.\&
 .SS systemd-based systems
 .PP
 With the source code we provide a systemd unit file that can be used
-to automatically start the tkey-ssh-agent when a user logs in.\& If this
+to automatically start the tkey-ecdsa-ssh-agent when a user logs in.\& If this
 unit file is installed (for instance with a package for your operating
 system) you can run the following (as your own user) to start the
 agent right now and enable it for future logins:
 .PP
 .nf
 .RS 4
-$ systemctl --user enable --now tkey-ssh-agent
+$ systemctl --user enable --now tkey-ecdsa-ssh-agent
 .fi
 .RE
 .PP
 .SH ENVIRONMENT
 .PP
-To make \fBssh(1)\fR, \fBssh-add(1)\fR and other tools use \fBtkey-ssh-agent\fR
+To make \fBssh(1)\fR, \fBssh-add(1)\fR and other tools use \fBtkey-ecdsa-ssh-agent\fR
 you must set the \fBSSH_AUTH_SOCK\fR environment variable for them, so
 they can find and communicate with the SSH agent.\& For your current
 shell this can be done like this (bash/zsh):
 .PP
 .nf
 .RS 4
-export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/tkey-ssh-agent/sock"
+export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/tkey-ecdsa-ssh-agent/sock"
 .fi
 .RE
 .PP
 This line can also be added to the startup file for your shell, e.\&g.\&
 in .\&bashrc.\& This would make all tools that honour SSH_AUTH_SOCK use
-tkey-ssh-agent.\&
+tkey-ecdsa-ssh-agent.\&
 .PP
 With SSH_AUTH_SOCK correctly set you can see the current SSH ed25519
 public key by running:
@@ -177,21 +177,21 @@ $ ssh-add -L
 .PP
 .SH FILES
 .PP
-\fBtkey-ssh-agent\fR does not have a configuration file.\&
+\fBtkey-ecdsa-ssh-agent\fR does not have a configuration file.\&
 .PP
 You might, however, want to configure ssh(1) to use a specific SSH agent
 ("IdentityAgent") depending on the host you want to access.\& Add the
-following to \(ti/.\&ssh/config to make it use tkey-ssh-agent when connecting
+following to \(ti/.\&ssh/config to make it use tkey-ecdsa-ssh-agent when connecting
 to "example.\&com":
 .PP
 .nf
 .RS 4
 Host example\&.com
-  IdentityAgent ${XDG_RUNTIME_DIR}/tkey-ssh-agent/sock
+  IdentityAgent ${XDG_RUNTIME_DIR}/tkey-ecdsa-ssh-agent/sock
 .fi
 .RE
 .PP
-Or use tkey-ssh-agent for all hosts except "example.\&com":
+Or use tkey-ecdsa-ssh-agent for all hosts except "example.\&com":
 .PP
 .nf
 .RS 4
@@ -199,7 +199,7 @@ Host example\&.com
   IdentityAgent $SSH_AUTH_SOCK
 
 Host *
-  IdentityAgent ${XDG_RUNTIME_DIR}/tkey-ssh-agent/sock
+  IdentityAgent ${XDG_RUNTIME_DIR}/tkey-ecdsa-ssh-agent/sock
 .fi
 .RE
 .PP
@@ -210,7 +210,7 @@ interactively ask for the User Supplied Secret:
 .PP
 .nf
 .RS 4
-$ tkey-ssh-agent -a \&./agent\&.sock --uss
+$ tkey-ecdsa-ssh-agent -a \&./agent\&.sock --uss
 .fi
 .RE
 .PP
@@ -219,7 +219,7 @@ uses) and interactively ask for the User Supplied Secret:
 .PP
 .nf
 .RS 4
-$ tkey-ssh-agent -a \&./agent\&.sock --port /dev/pts/1 --uss
+$ tkey-ecdsa-ssh-agent -a \&./agent\&.sock --port /dev/pts/1 --uss
 .fi
 .RE
 .PP
@@ -246,7 +246,7 @@ $ SSH_AUTH_SOCK=\&./agent\&.sock ssh -F /dev/null localhost
 .PP
 .SH STANDARDS
 .PP
-\fBtkey-ssh-agent\fR attempts to follow a subset of the OpenSSH Agent
+\fBtkey-ecdsa-ssh-agent\fR attempts to follow a subset of the OpenSSH Agent
 protocol.\& It doesn'\&t do anything on calls to add/remove keys, or to
 lock/unlock it with a passphrase.\&
 .PP
@@ -256,7 +256,7 @@ Tillitis AB, https://tillitis.\&se/
 .PP
 .SH CAVEATS
 .PP
-The \fBtkey-ssh-agent\fR only connects to the TKey when an SSH agent
+The \fBtkey-ecdsa-ssh-agent\fR only connects to the TKey when an SSH agent
 operation is requested (e.\&g.\& when you attempt to log in somewhere or
 request the public key) and disconnects soon afterwards.\& If the signer
 app is not already running on the TKey it is first uploaded to the
@@ -265,7 +265,7 @@ TKey and started.\&
 This means that it will only ask for the User Supplied Secret (if
 started using the \fB--uss\fR flag) when the agent is actually requested
 to do something for the first time, not when the TKey is inserted, as
-the user perhaps expected.\& The reason is that the tkey-ssh-agent
+the user perhaps expected.\& The reason is that the tkey-ecdsa-ssh-agent
 shouldn'\&t hog the device and let other client apps also be able to
 speak to it.\&
 .PP

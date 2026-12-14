@@ -3,12 +3,12 @@
   <!-- To allow upgrades, Id="*" here generates a new GUID on every build -->
   <Product Id="*"
            Language="1033"
-           Name="TKey SSH Agent"
+           Name="TKey ECDSA SSH Agent"
            Version="$(env.SEMVER)"
-           Manufacturer="Tillitis"
-           UpgradeCode="1DE962C4-098A-488B-BC8E-3458C544A2FA">
-    <Package Description="TKey SSH Agent"
-             Comments="Installer for TKey SSH Agent by Tillitis"
+           Manufacturer="Secworks"
+           UpgradeCode="97E773DE-C938-4859-8242-AC10AB74D45C">
+    <Package Description="TKey ECDSA SSH Agent"
+             Comments="Installer for TKey ECDSA SSH Agent by Secworks"
              InstallerVersion="200" Compressed="yes"
              InstallScope="perMachine"
              InstallPrivileges="elevated"
@@ -22,31 +22,31 @@
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
-        <Directory Id="companydir" Name="Tillitis">
-          <Directory Id="productdir" Name="TKey SSH Agent">
+        <Directory Id="companydir" Name="Secworks">
+          <Directory Id="productdir" Name="TKey ECDSA SSH Agent">
             <Directory Id="bindir" Name="bin">
             </Directory>
           </Directory>
         </Directory>
       </Directory>
       <Directory Id="ProgramMenuFolder">
-        <Directory Id="productmenufolder" Name="TKey SSH Agent" />
+        <Directory Id="productmenufolder" Name="TKey ECDSA SSH Agent" />
       </Directory>
     </Directory>
 
     <Icon Id="icon.ico" SourceFile="tillitis-ant.ico" />
 
     <DirectoryRef Id="bindir">
-      <Component Id="mainexe_component" Win64="yes" Guid="A7BA59A8-ECDE-4AF0-B523-00DDE5B501B9">
-        <File Source="tkey-ssh-agent.exe" KeyPath="yes" />
+      <Component Id="mainexe_component" Win64="yes" Guid="E7645E0A-AD85-4AB0-9195-4F52B7F5D881">
+        <File Source="tkey-ecdsa-ssh-agent.exe" KeyPath="yes" />
         <Environment Id="add_to_path"
                      Name="PATH"
                      Value="[bindir]"
                      Action="set"
                      Part="last" />
       </Component>
-      <Component Id="trayexe_component" Win64="yes" Guid="B02A4EC0-2FEB-4797-908E-55C9980A3BF7">
-        <File Id="trayexe" Source="tkey-ssh-agent-tray.exe" KeyPath="yes" />
+      <Component Id="trayexe_component" Win64="yes" Guid="519D83FC-8085-44F8-A662-DE739F2C3DAB">
+        <File Id="trayexe" Source="tkey-ecdsa-ssh-agent-tray.exe" KeyPath="yes" />
       </Component>
     </DirectoryRef>
 
@@ -59,10 +59,10 @@
     <DirectoryRef Id="productmenufolder">
       <Component Id="appshortcut_component" Guid="5D308920-D68B-4114-A976-5B4AE2D9C67D">
         <Shortcut Id="appshortcut"
-                  Name="TKey SSH Agent"
-                  Description="Starts TKey SSH Agent Tray with: --uss -a tkey-ssh-agent"
+                  Name="TKey ECDSA SSH Agent"
+                  Description="Starts TKey ECDSA SSH Agent Tray with: --uss -a tkey-ecdsa-ssh-agent"
                   Target="[#trayexe]"
-                  Arguments="--uss -a tkey-ssh-agent"
+                  Arguments="--uss -a tkey-ecdsa-ssh-agent"
                   WorkingDirectory="bindir"
                   Icon="icon.ico">
         </Shortcut>
@@ -70,7 +70,7 @@
         <!-- A shortcut needs a registry keyval, to hold the KeyPath? This also
              causes LGTH1076/ICE90 warning, but that be ignored
              https://github.com/wixtoolset/issues/issues/5938 -->
-        <RegistryValue Root="HKCU" Key="Software\Tillitis\TKey SSH Agent\Shortcut" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Tillitis\TKey ECDSA SSH Agent\Shortcut" Name="installed" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </DirectoryRef>
 

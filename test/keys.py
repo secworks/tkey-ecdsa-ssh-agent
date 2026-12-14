@@ -49,11 +49,11 @@ def derive_expected_pubkey(
 
     match tkey_type:
         case TKeyType.Bellatrix | TKeyType.BellatrixUnlocked:
-            device_app = Path("../cmd/tkey-ssh-agent/device-app/signer.bin-v1.0.2")
+            device_app = Path("../cmd/tkey-ecdsa-ssh-agent/device-app/signer.bin-v1.0.2")
             cdi = calc_cdi_bellatrix(device_app.read_bytes(), uss_digest=uss_digest)
         case TKeyType.CastorPre:
             device_app = Path(
-                "../cmd/tkey-ssh-agent/device-app/signer.bin-castor-alpha-1"
+                "../cmd/tkey-ecdsa-ssh-agent/device-app/signer.bin-castor-alpha-1"
             )
             cdi = calc_cdi_castor_direct(device_app.read_bytes(), uss_digest=uss_digest)
 

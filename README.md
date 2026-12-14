@@ -18,7 +18,7 @@ Build the device app using the instructions in the
 Then build and start the agent from this repository:
 
 ```sh
-go build -o ./tkey-ecdsa-ssh-agent ./cmd/tkey-ssh-agent
+make
 
 ./tkey-ecdsa-ssh-agent \
   --ecdsa-app ../tkey-ecdsa-signer/build/tkey-ecdsa-signer.bin \

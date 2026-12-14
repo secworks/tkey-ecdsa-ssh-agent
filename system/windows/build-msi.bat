@@ -20,5 +20,5 @@ set WIXPATH="C:\Program Files (x86)\WiX Toolset v3.11\bin"
 %WIXPATH%\candle.exe tkey-ssh-agent.wxs
 
 %WIXPATH%\light.exe -ext WixUIExtension ^
-  -o tkey-ssh-agent-%SEMVER%.msi ^
+  -o tkey-ecdsa-ssh-agent-%SEMVER%.msi ^
   tkey-ssh-agent.wixobj

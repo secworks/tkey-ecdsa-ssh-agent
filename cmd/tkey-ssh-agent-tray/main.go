@@ -25,9 +25,9 @@ import (
 var le = log.New(os.Stderr, "", 0)
 
 const (
-	progname = "tkey-ssh-agent-tray"
+	progname = "tkey-ecdsa-ssh-agent-tray"
 	// Expected to be found next to ourselves
-	mainExe = "tkey-ssh-agent.exe"
+	mainExe = "tkey-ecdsa-ssh-agent.exe"
 )
 
 var version string
@@ -64,7 +64,7 @@ func main() {
 
 	args := os.Args[1:]
 	if !contains(args, "-a") && !contains(args, "--agent-path") {
-		notify("To get tkey-ssh-agent started, the tray-program should be passed at least the -a argument to set the name of the listening pipe.")
+		notify("To get tkey-ecdsa-ssh-agent started, the tray-program should be passed at least the -a argument to set the name of the listening pipe.")
 		os.Exit(2)
 	}
 
@@ -128,7 +128,7 @@ Source code is licensed under the
 BSD 2-Clause License
 unless otherwise noted in the source code.
 
-Source repository: https://github.com/tillitis/tkey-ssh-agent
+Source repository: https://github.com/secworks/tkey-ecdsa-ssh-agent
 Tillitis: https://www.tillitis.se
 
 Version: %s

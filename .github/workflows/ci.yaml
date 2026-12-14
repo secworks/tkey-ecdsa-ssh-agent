@@ -32,7 +32,7 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: make
-        run: make tkey-ssh-agent -j
+        run: make -j
 
       - name: make windows
         run: make windows
@@ -40,7 +40,7 @@ jobs:
       - name: Cache linux binary
         uses: actions/cache@v5
         with:
-          path: tkey-ssh-agent
+          path: tkey-ecdsa-ssh-agent
           key: build-${{ github.run_number }}-${{ github.sha }}-${{ github.run_attempt }}
 
   e2e-test:
@@ -63,7 +63,7 @@ jobs:
       - name: Retrieve binary from cache
         uses: actions/cache@v5
         with:
-          path: tkey-ssh-agent
+          path: tkey-ecdsa-ssh-agent
           key: build-${{ github.run_number }}-${{ needs.build.outputs.commit_sha }}-${{ github.run_attempt }}
           fail-on-cache-miss: true
 
