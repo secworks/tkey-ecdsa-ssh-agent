@@ -39,7 +39,7 @@ The following might be missing something, please revise.
 - You can try installing the msi with:
 
   ```
-  msiexec /i tkey-ssh-agent-0.0.6.0.msi`
+  msiexec /i tkey-ecdsa-ssh-agent-0.1.0.0.msi`
   ```
 
 # Running Wix using Wine in a container on Linux
@@ -62,7 +62,7 @@ this to the decision of the user. But we do install a shortcut in the
 folder for "All Users Start Menu Programs", so it ends up on the
 user's Start Menu (in `TKey SSH Agent\TKey SSH Agent`). Running this
 shortcut starts the tray executable with our default arguments `--uss
--a tkey-ssh-agent`. User can copy this shortcut to their "Startup"
+-a tkey-ecdsa-ssh-agent`. User can copy this shortcut to their "Startup"
 folder, as described in [this
 article](https://support.microsoft.com/en-us/windows/add-an-app-to-run-automatically-at-startup-in-windows-10-150da165-dcd9-7230-517b-cf3c295d89dd).
 Or by running the following PowerShell commands:

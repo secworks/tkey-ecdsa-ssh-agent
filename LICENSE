@@ -2,6 +2,10 @@ BSD 2-Clause License
 
 Copyright 2022 Tillitis AB <tillitis.se>
 
+This project is a fork of Tillitis tkey-ssh-agent
+(https://github.com/tillitis/tkey-ssh-agent). The modifications in this
+fork were made by Joachim Strömbergson at Assured.
+
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
 met:

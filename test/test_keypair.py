@@ -14,7 +14,7 @@ from .tt.drivers.tkey import TKey
 from .tt.drivers.tkey_ssh_agent import TKeySshAgent
 from .tt.utils.path import wait_until_path_exists
 
-APP_PATH = Path("../tkey-ssh-agent").absolute()
+APP_PATH = Path("../tkey-ecdsa-ssh-agent").absolute()
 FAKE_PIN_ENTRY_PATH = Path("./tt/tools/fake_pinentry.py").absolute()
 
 USS_PHRASES = [

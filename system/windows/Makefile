@@ -10,7 +10,7 @@ msi:
 .PHONY: exes
 exes:
 	make -C ../../ windows
-	cp -af ../../tkey-ssh-agent{,-tray}.exe .
+	cp -af ../../tkey-ecdsa-ssh-agent.exe ../../tkey-ecdsa-ssh-agent-tray.exe .
 
 .PHONY: build-msi-builder
 build-msi-builder:
@@ -18,5 +18,5 @@ build-msi-builder:
 
 .PHONY: clean
 clean:
-	rm -f tkey-ssh-agent{,-tray}.exe \
-	  tkey-ssh-agent-*.{msi,wixpdb} tkey-ssh-agent.wixobj
+	rm -f tkey-ecdsa-ssh-agent.exe tkey-ecdsa-ssh-agent-tray.exe \
+	  tkey-ecdsa-ssh-agent-*.msi tkey-ecdsa-ssh-agent-*.wixpdb tkey-ssh-agent.wixobj
