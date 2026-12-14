@@ -240,10 +240,12 @@ func (s *Signer) printAuthorizedKey() error {
 	}
 	sshPub, err := ssh.NewPublicKey(pub)
 	if err != nil {
-		return err
+		return fmt.Errorf("encode SSH public key: %w", err)
 	}
-	_, err = os.Stdout.Write(ssh.MarshalAuthorizedKey(sshPub))
-	return err
+	if _, err := os.Stdout.Write(ssh.MarshalAuthorizedKey(sshPub)); err != nil {
+		return fmt.Errorf("write SSH public key: %w", err)
+	}
+	return nil
 }
 
 func (s *Signer) disconnect() {

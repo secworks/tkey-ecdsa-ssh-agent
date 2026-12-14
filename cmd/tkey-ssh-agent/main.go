@@ -186,29 +186,7 @@ will flash green when the stick must be touched to complete a signature.`, progn
 		prevExitFunc(code)
 	}
 
-	var app []byte
-	var spec curveSpec
-	if appPath != "" {
-		for _, candidate := range curves {
-			if strings.EqualFold(strings.ReplaceAll(candidate.name, "-", ""), curveName) {
-				spec = candidate
-				break
-			}
-		}
-		if spec.id == 0 {
-			le.Printf("Unknown ECDSA curve %q. Use p256, p384, or p521.", curveName)
-			prevExitFunc(2)
-		}
-		var err error
-		app, err = os.ReadFile(appPath)
-		if err != nil || len(app) == 0 {
-			le.Printf("Cannot read ECDSA app %q (file must be readable and nonempty): %v", appPath, err)
-			prevExitFunc(1)
-		}
-	} else if pflag.CommandLine.Changed("curve") {
-		le.Printf("--curve requires --ecdsa-app.")
-		prevExitFunc(2)
-	}
+	app, spec := loadECDSAConfig(appPath, curveName, pflag.CommandLine.Changed("curve"), prevExitFunc)
 
 	signer := NewSigner(port, ussConf, remindDelay, exit, app, spec)
 
@@ -280,4 +258,32 @@ func printPorts() (int, error) {
 		}
 	}
 	return len(ports), nil
+}
+
+func loadECDSAConfig(appPath, curveName string, curveExplicit bool, exit func(int)) ([]byte, curveSpec) {
+	var app []byte
+	var spec curveSpec
+	if appPath != "" {
+		for _, candidate := range curves {
+			if strings.EqualFold(strings.ReplaceAll(candidate.name, "-", ""), curveName) {
+				spec = candidate
+				break
+			}
+		}
+		if spec.id == 0 {
+			le.Printf("Unknown ECDSA curve %q. Use p256, p384, or p521.", curveName)
+			exit(2)
+		}
+		var err error
+		app, err = os.ReadFile(appPath)
+		if err != nil || len(app) == 0 {
+			le.Printf("Cannot read ECDSA app %q (file must be readable and nonempty): %v", appPath, err)
+			exit(1)
+		}
+	} else if curveExplicit {
+		le.Printf("--curve requires --ecdsa-app.")
+		exit(2)
+	}
+
+	return app, spec
 }

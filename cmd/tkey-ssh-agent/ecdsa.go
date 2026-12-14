@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 Joachim Strömbergson at Assured
 // SPDX-License-Identifier: BSD-2-Clause
 
 package main
@@ -53,20 +54,23 @@ func (s *ecdsaDevice) send(cmd command, payload []byte) error {
 	s.id = (s.id + 1) & 3
 	frame, err := tkeyclient.NewFrameBuf(cmd, s.id)
 	if err != nil {
-		return err
+		return fmt.Errorf("create frame for %s: %w", cmd, err)
 	}
 	if len(payload) > len(frame)-2 {
 		return errors.New("request payload too large")
 	}
 	copy(frame[2:], payload)
-	return s.device.Write(frame)
+	if err := s.device.Write(frame); err != nil {
+		return fmt.Errorf("send %s: %w", cmd, err)
+	}
+	return nil
 }
 
 // receive reads one reply matching the current transaction.
 func (s *ecdsaDevice) receive(cmd command) ([]byte, error) {
 	frame, _, err := s.device.ReadFrame(cmd, s.id)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("receive %s: %w", cmd, err)
 	}
 	return frame[2:], nil
 }
@@ -125,7 +129,11 @@ func verifyRawSignature(key *ecdsa.PublicKey, digest, signature []byte) ([]byte,
 	if !ecdsa.Verify(key, digest, r, s) {
 		return nil, errors.New("device signature failed verification")
 	}
-	return asn1.Marshal(struct{ R, S *big.Int }{r, s})
+	der, err := asn1.Marshal(struct{ R, S *big.Int }{r, s})
+	if err != nil {
+		return nil, fmt.Errorf("encode ECDSA signature as DER: %w", err)
+	}
+	return der, nil
 }
 
 // sign requests a touch-authorized signature and verifies it before returning DER.
