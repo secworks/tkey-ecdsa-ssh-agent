@@ -37,6 +37,8 @@ const (
 type Signer struct {
 	tk              *tkeyclient.TillitisKey
 	tkSigner        *tkeysign.Signer
+	ecdsa           *ecdsaDevice
+	ecdsaApp        []byte
 	port            Port
 	uss             UssConfig
 	mu              sync.Mutex
@@ -45,7 +47,7 @@ type Signer struct {
 	remindDelay     int
 }
 
-func NewSigner(port Port, uss UssConfig, remindDelay int, exitFunc func(int)) *Signer {
+func NewSigner(port Port, uss UssConfig, remindDelay int, exitFunc func(int), app []byte, spec curveSpec) *Signer {
 	var signer Signer
 
 	tkeyclient.SilenceLogging()
@@ -59,6 +61,11 @@ func NewSigner(port Port, uss UssConfig, remindDelay int, exitFunc func(int)) *S
 		port:        port,
 		uss:         uss,
 		remindDelay: remindDelay,
+	}
+
+	if len(app) > 0 {
+		signer.ecdsa = &ecdsaDevice{device: tk, spec: spec}
+		signer.ecdsaApp = app
 	}
 
 	// Do nothing on HUP, in case old udev rule is still in effect
@@ -132,7 +139,10 @@ func (s *Signer) connect() bool {
 			return false
 		}
 
-		app := GetApp(udi.ProductID)
+		app := s.ecdsaApp
+		if s.ecdsa == nil {
+			app = GetApp(udi.ProductID)
+		}
 
 		if err := s.loadApp(app, *udi); err != nil {
 			le.Printf("Failed to load app: %v\n", err)
@@ -170,6 +180,19 @@ func (s *Signer) isFirmwareMode() bool {
 }
 
 func (s *Signer) isWantedApp() bool {
+	if s.ecdsa != nil {
+		s.tk.SetReadTimeoutNoErr(90)
+		s.ecdsa.key = nil
+		if err := s.ecdsa.identify(); err != nil {
+			le.Printf("Identify ECDSA app: %s", err)
+			return false
+		}
+		if s.ecdsa.curveID != 0 && s.ecdsa.curveID != s.ecdsa.spec.id {
+			le.Printf("TKey is using a different curve. Unplug and reconnect it to select %s.", s.ecdsa.spec.name)
+			return false
+		}
+		return true
+	}
 	nameVer, err := s.tkSigner.GetAppNameVersion()
 	if err != nil {
 		if !errors.Is(err, io.EOF) {
@@ -210,27 +233,17 @@ func (s *Signer) loadApp(devApp []byte, udi tkeyclient.UDI) error {
 	return nil
 }
 
-func (s *Signer) printAuthorizedKey() {
-	if !s.connect() {
-		le.Printf("Connect failed")
-		return
+func (s *Signer) printAuthorizedKey() error {
+	pub := s.Public()
+	if pub == nil {
+		return errors.New("could not read TKey public key")
 	}
-	defer s.disconnect()
-
-	pub, err := s.tkSigner.GetPubkey()
+	sshPub, err := ssh.NewPublicKey(pub)
 	if err != nil {
-		le.Printf("GetPubkey failed: %s\n", err)
-		return
+		return err
 	}
-
-	sshPub, err := ssh.NewPublicKey(ed25519.PublicKey(pub))
-	if err != nil {
-		le.Printf("NewPublicKey failed: %s\n", err)
-		return
-	}
-
-	le.Printf("Your SSH public key (on stdout):\n")
-	fmt.Fprintf(os.Stdout, "%s", ssh.MarshalAuthorizedKey(sshPub))
+	_, err = os.Stdout.Write(ssh.MarshalAuthorizedKey(sshPub))
+	return err
 }
 
 func (s *Signer) disconnect() {
@@ -278,6 +291,19 @@ func (s *Signer) Public() crypto.PublicKey {
 	}
 	defer s.disconnect()
 
+	if s.ecdsa != nil {
+		if s.ecdsa.key != nil {
+			return s.ecdsa.key
+		}
+		key, err := s.ecdsa.publicKey()
+		if err != nil {
+			le.Printf("Get ECDSA public key: %s", err)
+			s.resetConnection()
+			return nil
+		}
+		return key
+	}
+
 	pub, err := s.tkSigner.GetPubkey()
 	if err != nil {
 		le.Printf("GetPubkey failed: %s\n", err)
@@ -292,6 +318,14 @@ func (s *Signer) Sign(_ io.Reader, message []byte, opts crypto.SignerOpts) ([]by
 	}
 	defer s.disconnect()
 
+	if s.ecdsa != nil {
+		signature, err := s.ecdsa.sign(message, opts)
+		if err != nil {
+			s.resetConnection()
+		}
+		return signature, err
+	}
+
 	// The Ed25519 signature must be made over unhashed message. See:
 	// https://cs.opensource.google/go/go/+/refs/tags/go1.18.4:src/crypto/ed25519/ed25519.go;l=80
 	if opts.HashFunc() != crypto.Hash(0) {
@@ -303,6 +337,14 @@ func (s *Signer) Sign(_ io.Reader, message []byte, opts crypto.SignerOpts) ([]by
 		return nil, fmt.Errorf("Sign: %w", err)
 	}
 	return signature, nil
+}
+
+// resetConnection closes a failed exchange so the next operation reconnects.
+func (s *Signer) resetConnection() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closeNow()
+	s.connected = false
 }
 
 func handleSignals(action func(), sig ...os.Signal) {

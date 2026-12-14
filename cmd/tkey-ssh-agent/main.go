@@ -20,7 +20,7 @@ import (
 // Use when printing err/diag msgs
 var le = log.New(os.Stderr, "", 0)
 
-const progname = "tkey-ssh-agent"
+const progname = "tkey-ecdsa-ssh-agent"
 
 var version string
 
@@ -49,7 +49,7 @@ func main() {
 
 	var port Port
 	var ussConf UssConfig
-	var agentPath string
+	var agentPath, appPath, curveName string
 	var showPubkeyOnly, listPortsOnly, versionOnly, helpOnly bool
 	var remindDelay int
 	pflag.CommandLine.SetOutput(os.Stderr)
@@ -64,7 +64,9 @@ func main() {
 	pflag.StringVarP(&agentPath, "agent-path", "a", "",
 		fmt.Sprintf("Start the agent, setting the `PATH` to the UNIX-domain socket that it should listen on. On Windows, a Named Pipe at '%s\\PATH' will be used.", windowsPipePrefix))
 	pflag.BoolVarP(&showPubkeyOnly, "show-pubkey", "p", false,
-		"Don't start the agent, only output the ssh-ed25519 public key.")
+		"Output the SSH public key without starting the agent.")
+	pflag.StringVar(&appPath, "ecdsa-app", "", "Load the ECDSA signer binary from FILE.")
+	pflag.StringVar(&curveName, "curve", "p384", "ECDSA curve (p256, p384, or p521). Requires --ecdsa-app.")
 	pflag.BoolVarP(&listPortsOnly, "list-ports", "L", false,
 		"List possible serial ports to use with --port.")
 	pflag.StringVar(&port.Path, "port", "",
@@ -95,7 +97,7 @@ programs like ssh(1) and ssh-keygen(1) can find and use this agent, e.g. for
 authentication when accessing other machines.
 
 To make the TKey provide this functionality, the %[1]s contains a compiled
-signer app binary which it loads onto the stick and starts. The LED on the stick
+signer app binary which it loads onto the stick and starts. Use --ecdsa-app to load an external ECDSA signer. The LED on the stick
 is a steady blue when the signer app is running and waiting for a command. It
 will flash green when the stick must be touched to complete a signature.`, progname)
 		le.Printf("%s\n\n%s", desc,
@@ -184,15 +186,39 @@ will flash green when the stick must be touched to complete a signature.`, progn
 		prevExitFunc(code)
 	}
 
-	signer := NewSigner(port, ussConf, remindDelay, exit)
-
-	if showPubkeyOnly {
-		if !signer.connect() {
-			le.Printf("Connect failed")
+	var app []byte
+	var spec curveSpec
+	if appPath != "" {
+		for _, candidate := range curves {
+			if strings.EqualFold(strings.ReplaceAll(candidate.name, "-", ""), curveName) {
+				spec = candidate
+				break
+			}
+		}
+		if spec.id == 0 {
+			le.Printf("Unknown ECDSA curve %q. Use p256, p384, or p521.", curveName)
+			prevExitFunc(2)
+		}
+		var err error
+		app, err = os.ReadFile(appPath)
+		if err != nil || len(app) == 0 {
+			le.Printf("Cannot read ECDSA app %q (file must be readable and nonempty): %v", appPath, err)
 			prevExitFunc(1)
 		}
-		signer.printAuthorizedKey()
+	} else if pflag.CommandLine.Changed("curve") {
+		le.Printf("--curve requires --ecdsa-app.")
+		prevExitFunc(2)
+	}
+
+	signer := NewSigner(port, ussConf, remindDelay, exit, app, spec)
+
+	if showPubkeyOnly {
+		err := signer.printAuthorizedKey()
 		signer.closeNow()
+		if err != nil {
+			le.Printf("%s", err)
+			prevExitFunc(1)
+		}
 		prevExitFunc(0)
 	}
 

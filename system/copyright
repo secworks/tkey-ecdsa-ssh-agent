@@ -3,3 +3,5 @@ Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Files: *
 Copyright: 2022 Tillitis AB
 License: BSD-2-clause
+Comment: This project is a fork of Tillitis tkey-ssh-agent.
+ The modifications in this fork were made by Joachim Strömbergson at Assured.
