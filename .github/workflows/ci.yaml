@@ -21,7 +21,7 @@ jobs:
       image: ghcr.io/tillitis/tkey-builder:5rc2
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           # fetch-depth: 0
           persist-credentials: false
@@ -38,7 +38,7 @@ jobs:
         run: make windows
 
       - name: Cache linux binary
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: tkey-ssh-agent
           key: build-${{ github.run_number }}-${{ github.sha }}-${{ github.run_attempt }}
@@ -55,13 +55,13 @@ jobs:
           apt-get install -y --no-install-recommends git pipenv openssh-client
 
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
           submodules: true
 
       - name: Retrieve binary from cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: tkey-ssh-agent
           key: build-${{ github.run_number }}-${{ needs.build.outputs.commit_sha }}-${{ github.run_attempt }}
@@ -98,7 +98,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
 
     - name: REUSE Compliance Check
       uses: fsfe/reuse-action@v4
