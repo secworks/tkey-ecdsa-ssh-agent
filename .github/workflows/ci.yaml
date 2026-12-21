@@ -57,7 +57,7 @@ jobs:
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git pipenv openssh-client
+          apt-get install -y --no-install-recommends git pipenv openssh-client openssl
 
       - name: checkout
         uses: actions/checkout@v5

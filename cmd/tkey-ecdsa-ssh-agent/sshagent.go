@@ -125,7 +125,7 @@ func (s *SSHAgent) Sign(key ssh.PublicKey, data []byte) (*ssh.Signature, error) 
 }
 
 func (s *SSHAgent) SignWithFlags(key ssh.PublicKey, data []byte, _ agent.SignatureFlags) (*ssh.Signature, error) {
-	// we only do ed25519, so no need to care about flags
+	// ECDSA uses the hash associated with the selected curve.
 	return s.Sign(key, data)
 }
 
