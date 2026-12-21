@@ -21,13 +21,13 @@ tkey-ecdsa-ssh-agent – An SSH agent backed by Tillitis TKey
 .PP
 \fBtkey-ecdsa-ssh-agent\fR -L | --list-ports
 .PP
-\fBtkey-ecdsa-ssh-agent\fR [-a | --agent-path path] [--force-full-uss] [-p | --show-pubkey] [--pinentry command] [--port path] [--speed bit_speed] [--uss] [--uss-file path]
+\fBtkey-ecdsa-ssh-agent\fR [-a | --agent-path path] [--curve p256|p384|p521] [--force-full-uss] [-p | --show-pubkey] [--pinentry command] [--port path] [--speed bit_speed] [--uss] [--uss-file path]
 .PP
 .SH DESCRIPTION
 .PP
-\fBtkey-ecdsa-ssh-agent\fR is an alternative SSH agent backed by an Ed25519
-signer device-app which it uploads to the Tillitis TKey, a small
-computer in the form of a USB stick.\&
+\fBtkey-ecdsa-ssh-agent\fR is an OpenSSH-compatible agent for the Tillitis
+TKey.\& It loads its embedded ECDSA device app.\& Use \fB--curve\fR to select
+p256, p384 (the default), or p521.\&
 .PP
 It works as an OpenSSH-compatible agent for all SSH programs,
 supporting a necessary subset of the OpenSSH agent protocol.\& You can
@@ -36,7 +36,7 @@ Your ephemeral private key never leaves the TKey.\&
 .PP
 The act of uploading the signer app, with an optional User Supplied
 Secret, creates a new unique, stable but ephemeral identity for that
-specific combination of TKey, signer app binary, and USS.\&
+specific combination of TKey, signer app binary, curve, and USS.\&
 .PP
 The options are as follows:
 .PP
@@ -52,11 +52,18 @@ List possible serial ports to use with \fB--port\fR and exit.\&
 Bind the agent to the UNIX-domain socket at path.\&
 .PP
 .RE
+\fB--curve p256|p384|p521\fR
+.PP
+.RS 4
+Select the ECDSA curve.\& The default is p384.\&
+.PP
+.RE
 \fB--force-full-uss\fR
 .PP
 .RS 4
-Force sending a 32 byte USS digest.\& For backwards compatibility
-the default is sending 31 bytes of the computed digest and a zero.\&
+Use all 32 bytes of the USS digest on Bellatrix and earlier
+instead of the compatibility format containing the last 31 bytes
+followed by zero.\& Castor and later already use all 32 bytes.\&
 .PP
 Only usable with \fB--uss\fR or \fB--uss-file\fR.\&
 .PP
@@ -70,7 +77,7 @@ Output help text and exit.\&
 \fB-p | --show-pubkey\fR
 .PP
 .RS 4
-Extract the ssh-ed25519 public key from the TKey and exit.\&
+Print the ECDSA public key in OpenSSH format and exit.\&
 .PP
 .RE
 \fB--pinentry command\fR
@@ -105,18 +112,16 @@ Set serial port speed in bits per second.\& Default is 62500 b/s.\&
 \fB--uss\fR
 .PP
 .RS 4
-Interactively ask for a secret to be hashed as the User Supplied
-Secret.\& The USS is loaded onto the TKey along with the signer.\& A
-different USS results in a different pair of SSH public/private keys.\&
+Prompt for a User Supplied Secret (USS) and append it to the USS
+context before hashing.\&
 .PP
 .RE
 \fB--uss-file path\fR
 .PP
 .RS 4
-Read a secret from a file path and hash its contents as the User
-Supplied Secret to be mixed into the TKey identity.\& Use '\&-'\& (dash) to
-read from stdin.\& The full contents are hashed unmodified (i.\&e.\&
-newlines are not stripped).\&
+Read the user USS from a file, or use '\&-'\& to read from stdin.\&
+The file bytes are appended to the USS context as read, including
+any trailing newline.\&
 .PP
 .RE
 \fB--version\fR
@@ -127,13 +132,12 @@ Output version information.\&
 .RE
 .SS User Supplied Secret
 .PP
-You are encouraged to run \fBtkey-ecdsa-ssh-agent\fR with \fB--uss\fR, meaning that
-when the signer app is loaded onto the TKey, a User Supplied Secret
-(USS) is loaded as well.\& In short, changing the USS results in a
-different SSH ed25519 key, a new identity.\& The USS is input
-interactively using a \fBpinentry(1)\fR command, see the \fB--uss\fR option
-for more information.\& If not run with \fB--uss\fR, the TKey/signer
-combination will have a single identity.\&
+The USS context is \fBtkey-ecdsa-ssh-agent:v1:<curve>\fR, with p256, p384,
+or p521 as the curve name.\& The host hashes the context, a NUL byte,
+and any user USS bytes with BLAKE2s.\& It sends the digest to the TKey
+when loading the device app.\& The context applies even without a user USS.\&
+The firmware uses the digest, the app measurement, and the device
+secret to derive the identity.\&
 .PP
 .SS systemd-based systems
 .PP
@@ -166,7 +170,7 @@ This line can also be added to the startup file for your shell, e.\&g.\&
 in .\&bashrc.\& This would make all tools that honour SSH_AUTH_SOCK use
 tkey-ecdsa-ssh-agent.\&
 .PP
-With SSH_AUTH_SOCK correctly set you can see the current SSH ed25519
+With SSH_AUTH_SOCK correctly set you can see the current SSH ECDSA
 public key by running:
 .PP
 .nf
@@ -258,14 +262,14 @@ Tillitis AB, https://tillitis.\&se/
 .PP
 The \fBtkey-ecdsa-ssh-agent\fR only connects to the TKey when an SSH agent
 operation is requested (e.\&g.\& when you attempt to log in somewhere or
-request the public key) and disconnects soon afterwards.\& If the signer
-app is not already running on the TKey it is first uploaded to the
-TKey and started.\&
+request the public key) and disconnects soon afterwards.\& The first
+operation requires firmware loader mode.\& Unplug and reconnect the TKey
+if an app is already running.\& The agent loads its embedded app and pins
+its public key for the life of the agent process.\&
 .PP
-This means that it will only ask for the User Supplied Secret (if
-started using the \fB--uss\fR flag) when the agent is actually requested
-to do something for the first time, not when the TKey is inserted, as
-the user perhaps expected.\& The reason is that the tkey-ecdsa-ssh-agent
-shouldn'\&t hog the device and let other client apps also be able to
-speak to it.\&
+On reconnect, the agent compares the public key with the pinned key
+and rejects a mismatch.\& It verifies every signature against the pinned
+key before returning it.\&
 .PP
+With \fB--uss\fR, the agent prompts for the user USS when it needs to load
+the device app.\&

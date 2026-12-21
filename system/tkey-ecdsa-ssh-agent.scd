@@ -14,13 +14,13 @@ tkey-ecdsa-ssh-agent – An SSH agent backed by Tillitis TKey
 
 *tkey-ecdsa-ssh-agent* -L | --list-ports
 
-*tkey-ecdsa-ssh-agent* [-a | --agent-path path] [--force-full-uss] [-p | --show-pubkey] [--pinentry command] [--port path] [--speed bit_speed] [--uss] [--uss-file path]
+*tkey-ecdsa-ssh-agent* [-a | --agent-path path] [--curve p256|p384|p521] [--force-full-uss] [-p | --show-pubkey] [--pinentry command] [--port path] [--speed bit_speed] [--uss] [--uss-file path]
 
 # DESCRIPTION
 
 *tkey-ecdsa-ssh-agent* is an OpenSSH-compatible agent for the Tillitis
-TKey. Use *--ecdsa-app* to load the tkey-ecdsa-signer device app and
-*--curve* to select p256, p384 (the default), or p521.
+TKey. It loads its embedded ECDSA device app. Use *--curve* to select
+p256, p384 (the default), or p521.
 
 It works as an OpenSSH-compatible agent for all SSH programs,
 supporting a necessary subset of the OpenSSH agent protocol. You can
@@ -29,7 +29,7 @@ Your ephemeral private key never leaves the TKey.
 
 The act of uploading the signer app, with an optional User Supplied
 Secret, creates a new unique, stable but ephemeral identity for that
-specific combination of TKey, signer app binary, and USS.
+specific combination of TKey, signer app binary, curve, and USS.
 
 The options are as follows:
 
@@ -41,10 +41,15 @@ The options are as follows:
 
 	Bind the agent to the UNIX-domain socket at path.
 
+*--curve p256|p384|p521*
+
+	Select the ECDSA curve. The default is p384.
+
 *--force-full-uss*
 
-	Force sending a 32 byte USS digest. For backwards compatibility
-	the default is sending 31 bytes of the computed digest and a zero.
+	Use all 32 bytes of the USS digest on Bellatrix and earlier
+	instead of the compatibility format containing the last 31 bytes
+	followed by zero. Castor and later already use all 32 bytes.
 
 	Only usable with *--uss* or *--uss-file*.
 
@@ -54,7 +59,7 @@ The options are as follows:
 
 *-p | --show-pubkey*
 
-	Extract the ssh-ed25519 public key from the TKey and exit.
+	Print the ECDSA public key in OpenSSH format and exit.
 
 *--pinentry command*
 
@@ -79,16 +84,14 @@ The options are as follows:
 
 *--uss*
 
-	Interactively ask for a secret to be hashed as the User Supplied
-	Secret. The USS is loaded onto the TKey along with the signer. A
-	different USS results in a different pair of SSH public/private keys.
+	Prompt for a User Supplied Secret (USS) and append it to the USS
+	context before hashing.
 
 *--uss-file path*
 
-	Read a secret from a file path and hash its contents as the User
-	Supplied Secret to be mixed into the TKey identity. Use '-' (dash) to
-	read from stdin. The full contents are hashed unmodified (i.e.
-	newlines are not stripped).
+	Read the user USS from a file, or use '-' to read from stdin.
+	The file bytes are appended to the USS context as read, including
+	any trailing newline.
 
 *--version*
 
@@ -96,13 +99,12 @@ The options are as follows:
 
 ## User Supplied Secret
 
-You are encouraged to run *tkey-ecdsa-ssh-agent* with *--uss*, meaning that
-when the signer app is loaded onto the TKey, a User Supplied Secret
-(USS) is loaded as well. In short, changing the USS results in a
-different SSH ed25519 key, a new identity. The USS is input
-interactively using a *pinentry(1)* command, see the *--uss* option
-for more information. If not run with *--uss*, the TKey/signer
-combination will have a single identity.
+The USS context is *tkey-ecdsa-ssh-agent:v1:<curve>*, with p256, p384,
+or p521 as the curve name. The host hashes the context, a NUL byte,
+and any user USS bytes with BLAKE2s. It sends the digest to the TKey
+when loading the device app. The context applies even without a user USS.
+The firmware uses the digest, the app measurement, and the device
+secret to derive the identity.
 
 ## systemd-based systems
 
@@ -131,7 +133,7 @@ This line can also be added to the startup file for your shell, e.g.
 in .bashrc. This would make all tools that honour SSH_AUTH_SOCK use
 tkey-ecdsa-ssh-agent.
 
-With SSH_AUTH_SOCK correctly set you can see the current SSH ed25519
+With SSH_AUTH_SOCK correctly set you can see the current SSH ECDSA
 public key by running:
 
 ```
@@ -209,14 +211,14 @@ Tillitis AB, https://tillitis.se/
 
 The *tkey-ecdsa-ssh-agent* only connects to the TKey when an SSH agent
 operation is requested (e.g. when you attempt to log in somewhere or
-request the public key) and disconnects soon afterwards. If the signer
-app is not already running on the TKey it is first uploaded to the
-TKey and started.
+request the public key) and disconnects soon afterwards. The first
+operation requires firmware loader mode. Unplug and reconnect the TKey
+if an app is already running. The agent loads its embedded app and pins
+its public key for the life of the agent process.
 
-This means that it will only ask for the User Supplied Secret (if
-started using the *--uss* flag) when the agent is actually requested
-to do something for the first time, not when the TKey is inserted, as
-the user perhaps expected. The reason is that the tkey-ecdsa-ssh-agent
-shouldn't hog the device and let other client apps also be able to
-speak to it.
+On reconnect, the agent compares the public key with the pinned key
+and rejects a mismatch. It verifies every signature against the pinned
+key before returning it.
 
+With *--uss*, the agent prompts for the user USS when it needs to load
+the device app.
