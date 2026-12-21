@@ -42,11 +42,11 @@ func (c command) Endpoint() tkeyclient.Endpoint { return tkeyclient.DestApp }
 func (c command) String() string                { return fmt.Sprintf("ECDSA command 0x%02x", c.code) }
 
 type ecdsaDevice struct {
-	device  *tkeyclient.TillitisKey
-	id      int
-	curveID byte
-	spec    curveSpec
-	key     *ecdsa.PublicKey
+	device      *tkeyclient.TillitisKey
+	id          int
+	curveID     byte
+	spec        curveSpec
+	expectedKey *ecdsa.PublicKey
 }
 
 // send creates a zero-padded frame and advances the transaction ID.
@@ -105,8 +105,22 @@ func (s *ecdsaDevice) publicKey() (*ecdsa.PublicKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.key = key
 	return key, nil
+}
+
+// acceptIdentity pins the key after our own load and checks it on reconnect.
+func (s *ecdsaDevice) acceptIdentity(key *ecdsa.PublicKey, loaded bool) error {
+	if s.expectedKey == nil {
+		if !loaded {
+			return errors.New("unplug and reconnect the TKey to load the SSH identity")
+		}
+		s.expectedKey = key
+		return nil
+	}
+	if !s.expectedKey.Equal(key) {
+		return errors.New("TKey public key does not match the pinned SSH identity")
+	}
+	return nil
 }
 
 // decodePublicKey validates the compressed SEC 1 point returned by the device.
@@ -141,7 +155,7 @@ func (s *ecdsaDevice) sign(digest []byte, opts crypto.SignerOpts) ([]byte, error
 	if opts.HashFunc() != s.spec.hash || len(digest) != s.spec.hash.Size() {
 		return nil, errors.New("unexpected digest length")
 	}
-	if s.key == nil {
+	if s.expectedKey == nil {
 		return nil, errors.New("no public key selected")
 	}
 	if err := s.send(command{7, tkeyclient.CmdLen128}, append([]byte{s.spec.id}, digest...)); err != nil {
@@ -159,7 +173,7 @@ func (s *ecdsaDevice) sign(digest []byte, opts crypto.SignerOpts) ([]byte, error
 	signature := make([]byte, 2*width)
 	copy(signature[:width], first[:width])
 	copy(signature[width:], second[:width])
-	der, err := verifyRawSignature(s.key, digest, signature)
+	der, err := verifyRawSignature(s.expectedKey, digest, signature)
 	if err != nil {
 		return nil, err
 	}
