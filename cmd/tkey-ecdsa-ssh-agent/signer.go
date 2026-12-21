@@ -25,7 +25,8 @@ var notify = func(msg string) {
 }
 
 const (
-	idleDisconnect = 3 * time.Second
+	idleDisconnect           = 3 * time.Second
+	deviceReadTimeoutSeconds = 90
 	// 4 chars each.
 	wantFWName0 = "tk1 "
 	wantFWName1 = "mkdf"
@@ -175,7 +176,7 @@ func (s *Signer) isFirmwareMode() bool {
 }
 
 func (s *Signer) isWantedApp() bool {
-	s.tk.SetReadTimeoutNoErr(90)
+	s.tk.SetReadTimeoutNoErr(deviceReadTimeoutSeconds)
 	if err := s.ecdsa.identify(); err != nil {
 		le.Printf("Identify ECDSA app: %s", err)
 		return false

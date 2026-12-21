@@ -17,6 +17,8 @@ import (
 	"github.com/tillitis/tkeyclient"
 )
 
+const defaultTouchReminderSeconds = 4
+
 // Use when printing err/diag msgs
 var le = log.New(os.Stderr, "", 0)
 
@@ -80,7 +82,7 @@ func main() {
 		"Read `FILE` and hash its contents as the USS. Use '-' (dash) to read from stdin. The full contents are hashed unmodified (e.g. newlines are not stripped).")
 	pflag.StringVar(&ussConf.PinentryPath, "pinentry", "",
 		"Pinentry `PROGRAM` for use by --uss. The default is found by looking in your gpg-agent.conf for pinentry-program, or 'pinentry' if not found there. On Windows, an attempt is made to find Gpg4win's pinentry program to use as default. On macOS, a native prompt is used by default.")
-	pflag.IntVar(&remindDelay, "remind-delay", 4,
+	pflag.IntVar(&remindDelay, "remind-delay", defaultTouchReminderSeconds,
 		"Delay in `SECONDS` before sending a notification reminding the user to touch the TKey to confirm SSH login.")
 	pflag.BoolVar(&versionOnly, "version", false, "Output version information.")
 	pflag.BoolVar(&helpOnly, "help", false, "Output this help.")

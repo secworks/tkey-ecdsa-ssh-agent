@@ -17,6 +17,7 @@ P384_ORDER = int(
     "c7634d81f4372ddf581a0db248b0a77aecec196accc52973",
     16,
 )
+SHA256_DIGEST_BYTES = 32
 SCALAR_BYTES = 48
 POINT_BYTES = 1 + 2 * SCALAR_BYTES
 KEY_TYPE = b"ecdsa-sha2-nistp384"
@@ -25,8 +26,8 @@ KEY_TYPE = b"ecdsa-sha2-nistp384"
 def derive_scalar(cdi: bytes) -> bytes:
     # Match the device app's seed, including the C string terminator and curve ID.
     seed = b"TKey ECDSA scalar v1\x00\x02" + cdi
-    key = bytes(32)
-    value = b"\x01" * 32
+    key = bytes(SHA256_DIGEST_BYTES)
+    value = b"\x01" * SHA256_DIGEST_BYTES
     for separator in (b"\x00", b"\x01"):
         key = hmac.digest(key, value + separator + seed, "sha256")
         value = hmac.digest(key, value, "sha256")
