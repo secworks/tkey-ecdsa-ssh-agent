@@ -13,6 +13,8 @@ import (
 	"github.com/Microsoft/go-winio"
 )
 
+const agentPipeBufferSize = 4096
+
 func nativeListen(path string) (net.Listener, error) {
 	// Create a SecurityDescriptor that makes the named pipe created
 	// by ListenPipe accessible only by the current user
@@ -22,8 +24,8 @@ func nativeListen(path string) (net.Listener, error) {
 	}
 	pipeConf := &winio.PipeConfig{
 		SecurityDescriptor: "D:(A;;FA;;;" + currentUser.Uid + ")",
-		InputBufferSize:    4096,
-		OutputBufferSize:   4096,
+		InputBufferSize:    agentPipeBufferSize,
+		OutputBufferSize:   agentPipeBufferSize,
 	}
 
 	l, err := winio.ListenPipe(path, pipeConf)

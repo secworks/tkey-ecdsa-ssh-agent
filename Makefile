@@ -83,10 +83,9 @@ system/tkey-ecdsa-ssh-agent.1: system/tkey-ecdsa-ssh-agent.scd
 clean:
 	rm -f \
 	tkey-ecdsa-ssh-agent \
-	tkey-ssh-agent \
 	tkey-ecdsa-ssh-agent.exe tkey-ecdsa-ssh-agent-tray.exe \
-	tkey-ssh-agent.exe cmd/tkey-ecdsa-ssh-agent/rsrc_windows_amd64.syso \
-	tkey-ssh-agent-tray.exe cmd/tkey-ssh-agent-tray/rsrc_windows_amd64.syso
+	cmd/tkey-ecdsa-ssh-agent/rsrc_windows_amd64.syso \
+	cmd/tkey-ssh-agent-tray/rsrc_windows_amd64.syso
 
 .PHONY: lint
 lint:

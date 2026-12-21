@@ -25,11 +25,38 @@ type curveSpec struct {
 	hash  crypto.Hash
 }
 
+// Curve IDs and frame layout shared with the ECDSA device app.
+const (
+	curveP256ID = 1
+	curveP384ID = 2
+	curveP521ID = 3
+
+	transactionIDMask  = 0b11
+	framePayloadOffset = 2 // Frame header followed by command code.
+
+	appIdentityName       = "tk1 ecds"
+	appProtocolVersion    = 1
+	identityVersionOffset = len(appIdentityName)
+	identityVersionEnd    = identityVersionOffset + 4
+	identityCurveOffset   = 16
+)
+
 var curves = []curveSpec{
-	{"P-256", 1, elliptic.P256(), crypto.SHA256},
-	{"P-384", 2, elliptic.P384(), crypto.SHA384},
-	{"P-521", 3, elliptic.P521(), crypto.SHA512},
+	{"P-256", curveP256ID, elliptic.P256(), crypto.SHA256},
+	{"P-384", curveP384ID, elliptic.P384(), crypto.SHA384},
+	{"P-521", curveP521ID, elliptic.P521(), crypto.SHA512},
 }
+
+// Command and response codes for the ECDSA device app protocol.
+const (
+	cmdPublicKey  = 1
+	rspPublicKey  = 2
+	cmdSign       = 7
+	rspSignatureR = 8
+	cmdIdentity   = 9
+	rspIdentity   = 10
+	rspSignatureS = 12
+)
 
 type command struct {
 	code byte
@@ -42,24 +69,24 @@ func (c command) Endpoint() tkeyclient.Endpoint { return tkeyclient.DestApp }
 func (c command) String() string                { return fmt.Sprintf("ECDSA command 0x%02x", c.code) }
 
 type ecdsaDevice struct {
-	device  *tkeyclient.TillitisKey
-	id      int
-	curveID byte
-	spec    curveSpec
-	key     *ecdsa.PublicKey
+	device      *tkeyclient.TillitisKey
+	id          int
+	curveID     byte
+	spec        curveSpec
+	expectedKey *ecdsa.PublicKey
 }
 
 // send creates a zero-padded frame and advances the transaction ID.
 func (s *ecdsaDevice) send(cmd command, payload []byte) error {
-	s.id = (s.id + 1) & 3
+	s.id = (s.id + 1) & transactionIDMask
 	frame, err := tkeyclient.NewFrameBuf(cmd, s.id)
 	if err != nil {
 		return fmt.Errorf("create frame for %s: %w", cmd, err)
 	}
-	if len(payload) > len(frame)-2 {
+	if len(payload) > len(frame)-framePayloadOffset {
 		return errors.New("request payload too large")
 	}
-	copy(frame[2:], payload)
+	copy(frame[framePayloadOffset:], payload)
 	if err := s.device.Write(frame); err != nil {
 		return fmt.Errorf("send %s: %w", cmd, err)
 	}
@@ -72,31 +99,32 @@ func (s *ecdsaDevice) receive(cmd command) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("receive %s: %w", cmd, err)
 	}
-	return frame[2:], nil
+	return frame[framePayloadOffset:], nil
 }
 
 // identify checks that the device is running the expected app protocol.
 func (s *ecdsaDevice) identify() error {
-	if err := s.send(command{9, tkeyclient.CmdLen1}, nil); err != nil {
+	if err := s.send(command{cmdIdentity, tkeyclient.CmdLen1}, nil); err != nil {
 		return err
 	}
-	reply, err := s.receive(command{10, tkeyclient.CmdLen32})
+	reply, err := s.receive(command{rspIdentity, tkeyclient.CmdLen32})
 	if err != nil {
 		return err
 	}
-	if string(reply[:8]) != "tk1 ecds" || binary.LittleEndian.Uint32(reply[8:12]) != 1 {
+	if string(reply[:identityVersionOffset]) != appIdentityName ||
+		binary.LittleEndian.Uint32(reply[identityVersionOffset:identityVersionEnd]) != appProtocolVersion {
 		return errors.New("unexpected app identity; unplug and reconnect the TKey")
 	}
-	s.curveID = reply[16]
+	s.curveID = reply[identityCurveOffset]
 	return nil
 }
 
 // publicKey reads and validates the compressed SEC 1 point.
 func (s *ecdsaDevice) publicKey() (*ecdsa.PublicKey, error) {
-	if err := s.send(command{1, tkeyclient.CmdLen4}, []byte{s.spec.id}); err != nil {
+	if err := s.send(command{cmdPublicKey, tkeyclient.CmdLen4}, []byte{s.spec.id}); err != nil {
 		return nil, err
 	}
-	reply, err := s.receive(command{2, tkeyclient.CmdLen128})
+	reply, err := s.receive(command{rspPublicKey, tkeyclient.CmdLen128})
 	if err != nil {
 		return nil, err
 	}
@@ -105,8 +133,22 @@ func (s *ecdsaDevice) publicKey() (*ecdsa.PublicKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.key = key
 	return key, nil
+}
+
+// acceptIdentity pins the key after our own load and checks it on reconnect.
+func (s *ecdsaDevice) acceptIdentity(key *ecdsa.PublicKey, loaded bool) error {
+	if s.expectedKey == nil {
+		if !loaded {
+			return errors.New("unplug and reconnect the TKey to load the SSH identity")
+		}
+		s.expectedKey = key
+		return nil
+	}
+	if !s.expectedKey.Equal(key) {
+		return errors.New("TKey public key does not match the pinned SSH identity")
+	}
+	return nil
 }
 
 // decodePublicKey validates the compressed SEC 1 point returned by the device.
@@ -141,17 +183,17 @@ func (s *ecdsaDevice) sign(digest []byte, opts crypto.SignerOpts) ([]byte, error
 	if opts.HashFunc() != s.spec.hash || len(digest) != s.spec.hash.Size() {
 		return nil, errors.New("unexpected digest length")
 	}
-	if s.key == nil {
+	if s.expectedKey == nil {
 		return nil, errors.New("no public key selected")
 	}
-	if err := s.send(command{7, tkeyclient.CmdLen128}, append([]byte{s.spec.id}, digest...)); err != nil {
+	if err := s.send(command{cmdSign, tkeyclient.CmdLen128}, append([]byte{s.spec.id}, digest...)); err != nil {
 		return nil, err
 	}
-	first, err := s.receive(command{8, tkeyclient.CmdLen128})
+	first, err := s.receive(command{rspSignatureR, tkeyclient.CmdLen128})
 	if err != nil {
 		return nil, fmt.Errorf("wait for signature (touch timeout or device error): %w", err)
 	}
-	second, err := s.receive(command{12, tkeyclient.CmdLen128})
+	second, err := s.receive(command{rspSignatureS, tkeyclient.CmdLen128})
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +201,7 @@ func (s *ecdsaDevice) sign(digest []byte, opts crypto.SignerOpts) ([]byte, error
 	signature := make([]byte, 2*width)
 	copy(signature[:width], first[:width])
 	copy(signature[width:], second[:width])
-	der, err := verifyRawSignature(s.key, digest, signature)
+	der, err := verifyRawSignature(s.expectedKey, digest, signature)
 	if err != nil {
 		return nil, err
 	}

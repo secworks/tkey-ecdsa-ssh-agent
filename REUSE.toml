@@ -9,9 +9,6 @@ SPDX-License-Identifier = "BSD-2-Clause"
 
 [[annotations]]
 path = [
-     "cmd/tkey-ecdsa-ssh-agent/device-app/signer.bin-v1.0.2",
-     "cmd/tkey-ecdsa-ssh-agent/device-app/signer.bin-castor-alpha-1",
-     "cmd/tkey-ecdsa-ssh-agent/device-app/signers.sha512",
      "cmd/tkey-ecdsa-ssh-agent/winres/icon.png",
      "cmd/tkey-ecdsa-ssh-agent/winres/icon16.png",
      "cmd/tkey-ecdsa-ssh-agent/winres/winres.json",
@@ -52,3 +49,10 @@ path = [
 ]
 SPDX-FileCopyrightText = "2022 Tillitis AB <tillitis.se>"
 SPDX-License-Identifier = "BSD-2-Clause"
+
+
+[[annotations]]
+path = ["cmd/tkey-ecdsa-ssh-agent/device-app/tkey-ecdsa-signer.bin",
+        "cmd/tkey-ecdsa-ssh-agent/device-app/signers.sha512"]
+SPDX-FileCopyrightText = "Joachim Strömbergson at Assured"
+SPDX-License-Identifier = "BSD-2-Clause AND MIT"

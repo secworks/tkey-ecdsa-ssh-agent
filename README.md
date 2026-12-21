@@ -13,31 +13,30 @@ Assured.
 
 ## Build and start
 
-Build the device app using the instructions in the
-[tkey-ecdsa-signer README](https://github.com/secworks/tkey-ecdsa-signer#build).
-Then build and start the agent from this repository:
+Build and start the agent from this repository:
 
 ```sh
 make
-
-./tkey-ecdsa-ssh-agent \
-  --ecdsa-app ../tkey-ecdsa-signer/build/tkey-ecdsa-signer.bin \
-  --agent-path /tmp/tkey-ecdsa-agent.sock
+./tkey-ecdsa-ssh-agent --agent-path /tmp/tkey-ecdsa-agent.sock
 ```
 
-The example assumes the signer and agent are checked out in sibling
-directories. Connect the TKey in loader mode so the agent can load the
-device app. The agent detects the serial port automatically. Use
-`--port` to select a device explicitly.
+The agent embeds a prebuilt binary of the `tkey-ecdsa-signer` device app.
+The binary is included in the `tkey-ecdsa-ssh-agent` repository.
+`make` verifies its SHA-512 and builds the host agent.
 
-With `--ecdsa-app`, the agent defaults to P-384
+To update the embedded device app, build it separately using the
+[tkey-ecdsa-signer build instructions](https://github.com/secworks/tkey-ecdsa-signer#build).
+Replace `cmd/tkey-ecdsa-ssh-agent/device-app/tkey-ecdsa-signer.bin`,
+update `signers.sha512` in the same directory, and rebuild the agent.
+A change to the device app binary changes the derived SSH identity.
+
+Connect the TKey in loader mode so the agent can load the device app.
+Use `--port` to select a device explicitly.
+
+The agent defaults to P-384
 (`ecdsa-sha2-nistp384`). Use `--curve p256` for `ecdsa-sha2-nistp256` or
 `--curve p521` for `ecdsa-sha2-nistp521`. The app uses one curve per
 load. Unplug and reconnect the TKey before switching curves.
-
-The agent retains Tillitis's embedded Ed25519 mode when started
-without `--ecdsa-app`. See the [upstream README](https://github.com/tillitis/tkey-ssh-agent#readme)
-for the inherited packaging and platform integration.
 
 ## Test with OpenSSH
 
@@ -63,10 +62,28 @@ ssh -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes \
 ```
 
 To print the public key without starting the agent, use `--show-pubkey`
-with the same `--ecdsa-app` and curve options. The agent also supports
+with the same curve option. The agent also supports
 `--uss` and `--uss-file` for a User Supplied Secret (USS). The SSH
 identity depends on the TKey, device app binary, USS, and curve.
-Changing any of them can require updating `authorized_keys`.
+The agent constructs a USS context to separate SSH identities from
+other uses of the same device app. It includes the selected curve
+so each curve also has its own context.
+
+The USS context is `tkey-ecdsa-ssh-agent:v1:<curve>`, with `p256`,
+`p384`, or `p521` as the curve name. The host hashes the context, a NUL
+byte, and any user USS bytes with BLAKE2s before sending the digest
+to the TKey. The context is public and applies even without a user USS.
+The firmware uses the digest together with the device app measurement
+and its device secret to derive the identity.
+
+The agent requires firmware loader mode on its first connection. It
+loads the app and pins its public key for the life of the process.
+On reconnect it rejects a different public key, and each signature
+is verified against the pinned key before it is returned. Reconnect
+the TKey before starting a new agent if a device app is already running.
+
+This changes identities derived by earlier versions. Register the new
+SSH public key in `authorized_keys`.
 
 ## Hardware verification
 
