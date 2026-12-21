@@ -9,6 +9,8 @@ import (
 )
 
 func TestContextualUSS(t *testing.T) {
+	t.Parallel()
+
 	input := []byte{0, 'u', '\n', 0xff}
 	for i, curve := range []string{"p256", "p384", "p521"} {
 		prefix := "tkey-ecdsa-ssh-agent:v1:" + curve + "\x00"
