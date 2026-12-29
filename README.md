@@ -76,11 +76,11 @@ to the TKey. The context is public and applies even without a user USS.
 The firmware uses the digest together with the device app measurement
 and its device secret to derive the identity.
 
-The agent requires firmware loader mode on its first connection. It
-loads the app and pins its public key for the life of the process.
-On reconnect it rejects a different public key, and each signature
-is verified against the pinned key before it is returned. Reconnect
-the TKey before starting a new agent if a device app is already running.
+The agent can reuse a compatible signer app that is already running on the
+selected curve. It reads the app's public key when SSH requests it and
+verifies each signature against the key requested by the SSH client.
+The USS prefix and user USS apply only at load time. Reconnect the TKey
+before changing the USS or loading the app with this agent's prefix.
 
 This changes identities derived by earlier versions. Register the new
 SSH public key in `authorized_keys`.

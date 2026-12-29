@@ -68,12 +68,16 @@ func (c command) CmdLen() tkeyclient.CmdLen     { return c.size }
 func (c command) Endpoint() tkeyclient.Endpoint { return tkeyclient.DestApp }
 func (c command) String() string                { return fmt.Sprintf("ECDSA command 0x%02x", c.code) }
 
+type deviceIO interface {
+	Write([]byte) error
+	ReadFrame(tkeyclient.Cmd, int) ([]byte, tkeyclient.FramingHdr, error)
+}
+
 type ecdsaDevice struct {
-	device      *tkeyclient.TillitisKey
-	id          int
-	curveID     byte
-	spec        curveSpec
-	expectedKey *ecdsa.PublicKey
+	device  deviceIO
+	id      int
+	curveID byte
+	spec    curveSpec
 }
 
 // send creates a zero-padded frame and advances the transaction ID.
@@ -136,21 +140,6 @@ func (s *ecdsaDevice) publicKey() (*ecdsa.PublicKey, error) {
 	return key, nil
 }
 
-// acceptIdentity pins the key after our own load and checks it on reconnect.
-func (s *ecdsaDevice) acceptIdentity(key *ecdsa.PublicKey, loaded bool) error {
-	if s.expectedKey == nil {
-		if !loaded {
-			return errors.New("unplug and reconnect the TKey to load the SSH identity")
-		}
-		s.expectedKey = key
-		return nil
-	}
-	if !s.expectedKey.Equal(key) {
-		return errors.New("TKey public key does not match the pinned SSH identity")
-	}
-	return nil
-}
-
 // decodePublicKey validates the compressed SEC 1 point returned by the device.
 func decodePublicKey(curve elliptic.Curve, point []byte) (*ecdsa.PublicKey, error) {
 	x, y := elliptic.UnmarshalCompressed(curve, point)
@@ -179,12 +168,9 @@ func verifyRawSignature(key *ecdsa.PublicKey, digest, signature []byte) ([]byte,
 }
 
 // sign requests a touch-authorized signature and verifies it before returning DER.
-func (s *ecdsaDevice) sign(digest []byte, opts crypto.SignerOpts) ([]byte, error) {
+func (s *ecdsaDevice) sign(key *ecdsa.PublicKey, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
 	if opts.HashFunc() != s.spec.hash || len(digest) != s.spec.hash.Size() {
 		return nil, errors.New("unexpected digest length")
-	}
-	if s.expectedKey == nil {
-		return nil, errors.New("no public key selected")
 	}
 	if err := s.send(command{cmdSign, tkeyclient.CmdLen128}, append([]byte{s.spec.id}, digest...)); err != nil {
 		return nil, err
@@ -201,7 +187,7 @@ func (s *ecdsaDevice) sign(digest []byte, opts crypto.SignerOpts) ([]byte, error
 	signature := make([]byte, 2*width)
 	copy(signature[:width], first[:width])
 	copy(signature[width:], second[:width])
-	der, err := verifyRawSignature(s.expectedKey, digest, signature)
+	der, err := verifyRawSignature(key, digest, signature)
 	if err != nil {
 		return nil, err
 	}

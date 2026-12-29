@@ -262,14 +262,11 @@ Tillitis AB, https://tillitis.\&se/
 .PP
 The \fBtkey-ecdsa-ssh-agent\fR only connects to the TKey when an SSH agent
 operation is requested (e.\&g.\& when you attempt to log in somewhere or
-request the public key) and disconnects soon afterwards.\& The first
-operation requires firmware loader mode.\& Unplug and reconnect the TKey
-if an app is already running.\& The agent loads its embedded app and pins
-its public key for the life of the agent process.\&
-.PP
-On reconnect, the agent compares the public key with the pinned key
-and rejects a mismatch.\& It verifies every signature against the pinned
-key before returning it.\&
+request the public key) and disconnects soon afterwards.\&
+The agent can reuse a compatible app running on the selected curve.\&
+It verifies each signature against the public key requested by the SSH
+client.\&
+The USS prefix and user USS apply only when the agent loads the app.\&
 .PP
 With \fB--uss\fR, the agent prompts for the user USS when it needs to load
 the device app.\&

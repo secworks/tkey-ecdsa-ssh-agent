@@ -91,8 +91,11 @@ func (s *SSHAgent) Sign(key ssh.PublicKey, data []byte) (*ssh.Signature, error) 
 	s.operationMu.Lock()
 	defer s.operationMu.Unlock()
 
-	// This does s.signer.Public()
-	sshSigner, err := ssh.NewSignerFromSigner(s.signer)
+	pub := s.signer.Public()
+	if pub == nil {
+		return nil, errors.New("could not read TKey public key")
+	}
+	sshSigner, err := ssh.NewSignerFromSigner(sshRequestSigner{signer: s.signer, key: pub})
 	if err != nil {
 		return nil, fmt.Errorf("NewSignerFromSigner: %w", err)
 	}

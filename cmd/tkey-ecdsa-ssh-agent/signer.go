@@ -5,6 +5,7 @@ package main
 
 import (
 	"crypto"
+	"crypto/ecdsa"
 	"errors"
 	"fmt"
 	"io"
@@ -119,14 +120,7 @@ func (s *Signer) connect() bool {
 		return false
 	}
 
-	loaded := s.isFirmwareMode()
-	if !loaded && s.ecdsa.expectedKey == nil {
-		notify("Unplug and reconnect the TKey to load the SSH identity.")
-		le.Printf("Unplug and reconnect the TKey to load the SSH identity.")
-		s.closeNow()
-		return false
-	}
-	if loaded {
+	if s.isFirmwareMode() {
 		le.Printf("TKey is in firmware mode.\n")
 
 		udi, err := s.tk.GetUDI()
@@ -147,16 +141,6 @@ func (s *Signer) connect() bool {
 		// Notifying because we're kinda stuck if we end up here
 		notify("Please remove and plug in your TKey again\n— it might be running the wrong app.")
 		le.Printf("No TKey on the serial port, or it's running wrong app (and is not in firmware mode)")
-		s.closeNow()
-		return false
-	}
-
-	key, err := s.ecdsa.publicKey()
-	if err == nil {
-		err = s.ecdsa.acceptIdentity(key, loaded)
-	}
-	if err != nil {
-		le.Printf("Verify TKey SSH identity: %v", err)
 		s.closeNow()
 		return false
 	}
@@ -270,26 +254,41 @@ func (s *Signer) closeNow() {
 	}
 }
 
-// implementing crypto.Signer below
-
-func (s *Signer) Public() crypto.PublicKey {
+// Public reads the public key from the signer app currently running on the TKey.
+func (s *Signer) Public() *ecdsa.PublicKey {
 	if !s.connect() {
 		return nil
 	}
 	defer s.disconnect()
 
-	return s.ecdsa.expectedKey
+	key, err := s.ecdsa.publicKey()
+	if err != nil {
+		le.Printf("Read TKey public key: %v", err)
+		s.resetConnection()
+		return nil
+	}
+	return key
 }
 
-func (s *Signer) Sign(_ io.Reader, message []byte, opts crypto.SignerOpts) ([]byte, error) {
-	if !s.connect() {
-		return nil, fmt.Errorf("connect failed")
-	}
-	defer s.disconnect()
+// sshRequestSigner binds crypto.Signer to the key checked for one SSH request.
+type sshRequestSigner struct {
+	signer *Signer
+	key    *ecdsa.PublicKey
+}
 
-	signature, err := s.ecdsa.sign(message, opts)
+func (s sshRequestSigner) Public() crypto.PublicKey {
+	return s.key
+}
+
+func (s sshRequestSigner) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
+	if !s.signer.connect() {
+		return nil, errors.New("connect failed")
+	}
+	defer s.signer.disconnect()
+
+	signature, err := s.signer.ecdsa.sign(s.key, digest, opts)
 	if err != nil {
-		s.resetConnection()
+		s.signer.resetConnection()
 	}
 	return signature, err
 }
